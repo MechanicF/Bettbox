@@ -15,7 +15,7 @@
 - 节点类型 `type: tsubasa`（兼容 `type: tsubasa-tun`），参数见 [docs/tsubasa.md](docs/tsubasa.md)
 - tsubasa 节点可进 select / url-test / fallback 等策略组，参与规则分流与延迟测试
 - Android VPN 模式下 socket protect 透传，tsubasa 每条 path 都走 protect，不回环
-- 当前内核 tsubasa 版本 **v313.91**，与 310/312/313 世代服务端互通
+- 当前内核 tsubasa 版本 **v314.03**，与 310/312/313 世代服务端互通
 
 ## 功能
 
@@ -30,7 +30,7 @@
 
 Android arm64（包名 `com.nep.bettbox.tsubasa`，与官方版可共存，可覆盖升级本 fork 旧版）：
 
-**[Releases](https://github.com/MechanicF/Bettbox/releases)** —— 最新版见 Releases（v1.20.7-tsubasa.14 起）
+**[Releases](https://github.com/MechanicF/Bettbox/releases)** —— 最新版见 Releases（v1.20.7-tsubasa.15 起）
 
 ## 一键安装 tsubasa 服务端
 
