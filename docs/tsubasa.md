@@ -36,7 +36,7 @@ tsubasa://你的密码@server.example.com:15300?obfs=tls&ip=10.9.0.0/24#Tokyo
 - **深链唤起**：在浏览器/其它 App 点 `tsubasa://...` 链接会唤起本 App，确认后导入为节点
   （确认框只显示节点名与服务器，不显示带密码的完整链接）。
 
-tsubasa 内核版本：v314.03（Go module v1.314.3），与 310/312/313 世代服务端互通。
+tsubasa 内核版本：v314.67（Go module v1.314.67），与 310/312/313/314 世代服务端互通。
 
 参数说明：`obfs=tls` 开 TLS 前缀混淆，`obfs=none`/不写为关（链接语义，与 YAML 里
 `obfs: none` 表示开随机前缀不同，导入时已正确映射）；`look=quic&sni=站点名` 为 QUIC 伪装；
