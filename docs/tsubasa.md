@@ -41,8 +41,10 @@ tsubasa 内核版本：v314.72（Go module v1.314.72），与 310/312/313/314 �
 参数说明：`obfs=tls` 开 TLS 前缀混淆，`obfs=none`/不写为关（链接语义，与 YAML 里
 `obfs: none` 表示开随机前缀不同，导入时已正确映射）；`look=quic&sni=站点名` 为 QUIC 伪装；
 `ip=` 是 TUN 模式的客户端地址，本客户端是 streams 模式无 TUN 接口，接受但忽略；
-`transport=faketcp`、`via=` 中继链、`also=` 多地址暂不支持，导入时会明确报错说明原因，
-不会静默按直连处理。
+`transport=faketcp`、`via=` 中继链暂不支持，导入时会明确报错说明原因，
+不会静默按直连处理。`also=` 多地址已支持：逗号分隔的 IP 字面量，可带端口
+（`also=2001:db8::7,192.0.2.1:52253`），不接受域名；无端口用主端口。
+一个会话同时经主地址与 also 地址开路径（双栈），与官方客户端语义一致。
 
 ### 方式二：手写 YAML
 
@@ -64,6 +66,7 @@ tsubasa 内核版本：v314.72（Go module v1.314.72），与 310/312/313/314 �
 | `fec` / `harq` | 前向纠错开关，与服务端一致 |
 | `streams` | 必须为 true |
 | `paths` | 多路径数，默认 4，与服务端端口数对应 |
+| `also` | 额外服务端地址列表，IP 字面量可带端口，如 `also: ["2001:db8::7"]`；无端口用 `port`，不接受域名 |
 | `look` / `look-name` | QUIC 伪装；`look-name` 不要填 google/youtube/facebook 等易被部分网络拦截的域名 |
 | `obfs-prefix` | 不要填 `tls`（上游 v313 起应省略）；TLS 混淆用 `obfs: tls` 或链接参数 `obfs=tls` |
 | `log` | true 时 relay 日志进 mihomo debug 日志，默认关 |

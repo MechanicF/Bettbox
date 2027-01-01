@@ -395,3 +395,31 @@ func TestPrewarmWakeUnreachableBoundedAndSingleFlight(t *testing.T) {
 		out.invalidate(nil)
 	}
 }
+
+func TestParseTsubasaAlso(t *testing.T) {
+	cases := []struct {
+		entry string
+		ip    string
+		port  int
+	}{
+		{"2001:db8::7", "2001:db8::7", 52252},
+		{"192.0.2.1", "192.0.2.1", 52252},
+		{"192.0.2.1:52253", "192.0.2.1", 52253},
+		{"[2001:db8::8]:52254", "2001:db8::8", 52254},
+	}
+	for _, tc := range cases {
+		addr, err := parseTsubasaAlso(tc.entry, 52252)
+		if err != nil {
+			t.Errorf("%s: %v", tc.entry, err)
+			continue
+		}
+		if addr.IP.String() != tc.ip || addr.Port != tc.port {
+			t.Errorf("%s = %v, want %s:%d", tc.entry, addr, tc.ip, tc.port)
+		}
+	}
+	for _, bad := range []string{"", "host.example.com", "192.0.2.1:70000", "192.0.2.1:abc", "[2001:db8::8]"} {
+		if _, err := parseTsubasaAlso(bad, 52252); err == nil {
+			t.Errorf("%q: expected error", bad)
+		}
+	}
+}

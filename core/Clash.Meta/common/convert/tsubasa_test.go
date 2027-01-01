@@ -91,7 +91,8 @@ func TestParseTsubasaLinkRejected(t *testing.T) {
 		"tsubasa://fake@example.com:15300?look=quic#LookNoSNI",
 		"tsubasa://fake@example.com:15300?look=quic&sni=a.example&obfs=tls#Both",
 		"tsubasa://fake@example.com:15300?via=chainpass#Chain",
-		"tsubasa://fake@example.com:15300?also=192.0.2.1#Also",
+		"tsubasa://fake@example.com:15300?also=host.example.com#AlsoHost",
+		"tsubasa://fake@example.com:15300?also=192.0.2.1:70000#AlsoBadPort",
 		"https://example.com/sub",
 	} {
 		if proxy, err := ParseTsubasaLink(link); err == nil {
@@ -123,5 +124,16 @@ func TestConvertsV2RayTsubasaSubscription(t *testing.T) {
 		if proxies[1]["port"] != 15300 {
 			t.Errorf("default port = %v, want 15300", proxies[1]["port"])
 		}
+	}
+}
+
+func TestParseTsubasaLinkAlso(t *testing.T) {
+	proxy, err := ParseTsubasaLink("tsubasa://fake@example.com:52252?look=quic&sni=www.example.org&also=2001:db8::7,192.0.2.1:52253,[2001:db8::8]:52254#Dual")
+	if err != nil {
+		t.Fatal(err)
+	}
+	also, ok := proxy["also"].([]string)
+	if !ok || len(also) != 3 || also[0] != "2001:db8::7" || also[1] != "192.0.2.1:52253" || also[2] != "[2001:db8::8]:52254" {
+		t.Errorf("also = %v, want 3 entries preserved", proxy["also"])
 	}
 }

@@ -75,6 +75,10 @@ type TsubasaOption struct {
 	HARQ       *bool       `proxy:"harq,omitempty"`
 	Streams    *bool       `proxy:"streams,omitempty"`
 	Paths      int         `proxy:"paths,omitempty"`
+	// Also: extra server addresses (official also=), IP literals with
+	// optional :port, comma-separated entries already split. The relay
+	// client opens paths to every address in one session (dual-stack).
+	Also []string `proxy:"also,omitempty"`
 	MTU        int         `proxy:"mtu,omitempty"`
 	Window     string      `proxy:"window,omitempty"`
 	Policy     string      `proxy:"policy,omitempty"`
@@ -178,6 +182,32 @@ func relayLogger(opt *TsubasaOption) *stdlog.Logger {
 	return stdlog.New(io.Discard, "", 0)
 }
 
+// parseTsubasaAlso parses one also= entry: an IP literal, optionally with
+// :port (IPv6 with port in [brackets]:port form). Hostnames are rejected,
+// matching official also= semantics; no port means the main server port.
+func parseTsubasaAlso(entry string, defaultPort int) (*net.UDPAddr, error) {
+	entry = strings.TrimSpace(entry)
+	if entry == "" {
+		return nil, fmt.Errorf("空条目")
+	}
+	if ip, err := netip.ParseAddr(entry); err == nil {
+		return &net.UDPAddr{IP: ip.AsSlice(), Port: defaultPort}, nil
+	}
+	host, portStr, err := net.SplitHostPort(entry)
+	if err != nil {
+		return nil, fmt.Errorf("want IP addresses, or IP:PORT, by commas")
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return nil, fmt.Errorf("want IP addresses, or IP:PORT, by commas（不接受域名）")
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port <= 0 || port > 0xFFFF {
+		return nil, fmt.Errorf("端口 %q 不合法（1-65535）", portStr)
+	}
+	return &net.UDPAddr{IP: ip.AsSlice(), Port: port}, nil
+}
+
 func (t *Tsubasa) startLocked(ctx context.Context) (*relay.Client, error) {
 	if t.client != nil {
 		return t.client, nil
@@ -244,7 +274,15 @@ func (t *Tsubasa) startLocked(ctx context.Context) (*relay.Client, error) {
 		return nil, fmt.Errorf("tsubasa %s: %w", opt.Name, err)
 	}
 
-	client := relay.NewPacketClient(newNoopPacketIO(), []*net.UDPAddr{server}, cfg, 15*time.Second)
+	servers := []*net.UDPAddr{server}
+	for _, entry := range opt.Also {
+		addr, err := parseTsubasaAlso(entry, opt.Port)
+		if err != nil {
+			return nil, fmt.Errorf("tsubasa %s: also %q 不合法: %w", opt.Name, entry, err)
+		}
+		servers = append(servers, addr)
+	}
+	client := relay.NewPacketClient(newNoopPacketIO(), servers, cfg, 15*time.Second)
 	runCtx, cancel := context.WithCancel(context.Background())
 	t.client = client
 	t.cancel = cancel
