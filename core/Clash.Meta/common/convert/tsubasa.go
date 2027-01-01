@@ -18,9 +18,12 @@ package convert
 //   - ip= is the client's address inside a TUN tunnel. This outbound is
 //     streams/datagrams only (no TUN packet forwarding), so ip is accepted
 //     and ignored rather than applied somewhere it would be wrong.
-//   - via= (relay chain) and also= (extra ways) have no outbound equivalent
-//     yet; silently dropping them would dial a different path than the link
-//     describes, so those links are rejected with a reason instead.
+//   - via= (relay chain) has no outbound equivalent yet; silently dropping
+//     it would dial a different path than the link describes, so those
+//     links are rejected with a reason instead.
+//   - also= (extra ways) maps to the outbound also list: comma-separated
+//     IP literals, each optionally IP:PORT; hostnames are rejected, as
+//     official also= requires.
 //   - transport=faketcp / faketcp-auto likewise: the outbound only speaks
 //     UDP (fake-TCP sockets bypass Android VpnService.protect and would
 //     loop into the tunnel), so those links are rejected with a reason.
@@ -90,9 +93,7 @@ func ParseTsubasaLink(link string) (map[string]any, error) {
 	if get("via") != "" {
 		return nil, fmt.Errorf("tsubasa 链接带 via 中继链，本客户端暂不支持链式中继")
 	}
-	if get("also") != "" {
-		return nil, fmt.Errorf("tsubasa 链接带 also 多路径地址，本客户端暂不支持")
-	}
+
 	switch transport := strings.ToLower(get("transport")); transport {
 	case "", "udp", "tcp": // tcp is the pre-312 name for the same UDP server
 	case "faketcp", "faketcp-auto":
@@ -188,7 +189,40 @@ func ParseTsubasaLink(link string) (map[string]any, error) {
 	if raw := get("policy"); raw != "" {
 		proxy["policy"] = raw
 	}
+	if raw := get("also"); raw != "" {
+		var also []string
+		for _, entry := range strings.Split(raw, ",") {
+			entry = strings.TrimSpace(entry)
+			if entry == "" {
+				continue
+			}
+			if err := validateTsubasaAlso(entry); err != nil {
+				return nil, err
+			}
+			also = append(also, entry)
+		}
+		if len(also) > 0 {
+			proxy["also"] = also
+		}
+	}
 	// ip= intentionally not mapped: TUN client address, streams mode has
 	// no TUN interface to assign it to. Unknown parameters are ignored.
 	return proxy, nil
+}
+
+// validateTsubasaAlso checks one also= entry: IP literal, optionally
+// IP:PORT ([IPv6]:PORT). Hostnames are not accepted.
+func validateTsubasaAlso(entry string) error {
+	if net.ParseIP(entry) != nil {
+		return nil
+	}
+	host, portStr, err := net.SplitHostPort(entry)
+	if err != nil || net.ParseIP(host) == nil {
+		return fmt.Errorf("tsubasa 链接 also %q 不合法：want IP addresses, or IP:PORT, by commas（不接受域名）", entry)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port <= 0 || port > 0xFFFF {
+		return fmt.Errorf("tsubasa 链接 also %q 端口不合法（1-65535）", entry)
+	}
+	return nil
 }
